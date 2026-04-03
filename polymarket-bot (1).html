@@ -1,0 +1,2053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PolyBot — Automated Prediction Market Trading</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c10;
+    --bg2: #0d1117;
+    --bg3: #131920;
+    --bg4: #1a2330;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --accent: #00e5a0;
+    --accent2: #00b87a;
+    --accent-dim: rgba(0,229,160,0.08);
+    --accent-glow: rgba(0,229,160,0.2);
+    --red: #ff4d6a;
+    --red-dim: rgba(255,77,106,0.08);
+    --yellow: #ffd166;
+    --blue: #4d9fff;
+    --text: #e8edf3;
+    --text2: #8a95a3;
+    --text3: #4a5568;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Top glow */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -200px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 800px;
+    height: 400px;
+    background: radial-gradient(ellipse, rgba(0,229,160,0.08) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 32px;
+    height: 60px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(8,12,16,0.9);
+    backdrop-filter: blur(12px);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--sans);
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: -0.5px;
+  }
+
+  .logo-icon {
+    width: 28px;
+    height: 28px;
+    background: var(--accent);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .logo-icon svg { width: 16px; height: 16px; }
+
+  .logo span { color: var(--accent); }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(0,229,160,0.2);
+    border-radius: 20px;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  .btn {
+    padding: 8px 18px;
+    border-radius: 8px;
+    font-family: var(--sans);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+  }
+
+  .btn-primary:hover { background: #00ffb3; transform: translateY(-1px); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text2);
+    border: 1px solid var(--border2);
+  }
+
+  .btn-ghost:hover { background: var(--bg3); color: var(--text); }
+
+  .btn-danger {
+    background: var(--red-dim);
+    color: var(--red);
+    border: 1px solid rgba(255,77,106,0.2);
+  }
+
+  .btn-danger:hover { background: rgba(255,77,106,0.15); }
+
+  /* ── LAYOUT ── */
+  .app {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 260px 1fr 320px;
+    grid-template-rows: auto;
+    height: calc(100vh - 60px);
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    border-right: 1px solid var(--border);
+    background: var(--bg2);
+    overflow-y: auto;
+    padding: 20px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .sidebar-section {
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    padding: 12px 8px 6px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text2);
+    transition: all 0.15s;
+    border: 1px solid transparent;
+  }
+
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+
+  .nav-item.active {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border-color: rgba(0,229,160,0.15);
+  }
+
+  .nav-item svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+  .nav-badge {
+    margin-left: auto;
+    padding: 2px 7px;
+    border-radius: 10px;
+    font-size: 10px;
+    font-family: var(--mono);
+    background: var(--bg4);
+    color: var(--text2);
+  }
+
+  .nav-badge.green {
+    background: var(--accent-dim);
+    color: var(--accent);
+  }
+
+  /* Bot toggle */
+  .bot-toggle {
+    margin: 8px;
+    padding: 16px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .bot-toggle-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .bot-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text2);
+  }
+
+  .toggle-switch {
+    position: relative;
+    width: 40px;
+    height: 22px;
+  }
+
+  .toggle-switch input { opacity: 0; width: 0; height: 0; }
+
+  .toggle-slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background: var(--bg4);
+    border-radius: 22px;
+    border: 1px solid var(--border2);
+    transition: 0.3s;
+  }
+
+  .toggle-slider::before {
+    content: '';
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    left: 2px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: var(--text3);
+    border-radius: 50%;
+    transition: 0.3s;
+  }
+
+  .toggle-switch input:checked + .toggle-slider { background: var(--accent-dim); border-color: var(--accent); }
+  .toggle-switch input:checked + .toggle-slider::before { transform: translateX(18px) translateY(-50%); background: var(--accent); }
+
+  .bot-stat {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+    margin-top: 4px;
+  }
+
+  .bot-stat span:last-child { color: var(--accent); }
+
+  /* ── MAIN ── */
+  .main {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    background: var(--bg2);
+    flex-shrink: 0;
+  }
+
+  .tab {
+    padding: 16px 20px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text3);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .tab:hover { color: var(--text2); }
+
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* Tab panels */
+  .tab-panel { display: none; padding: 24px; flex: 1; }
+  .tab-panel.active { display: block; }
+
+  /* Stats row */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .stat-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    transition: border-color 0.2s;
+  }
+
+  .stat-card:hover { border-color: var(--border2); }
+
+  .stat-label {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+
+  .stat-value {
+    font-size: 22px;
+    font-weight: 700;
+    font-family: var(--mono);
+    color: var(--text);
+  }
+
+  .stat-value.green { color: var(--accent); }
+  .stat-value.red { color: var(--red); }
+
+  .stat-change {
+    font-size: 11px;
+    font-family: var(--mono);
+    margin-top: 4px;
+  }
+
+  .stat-change.up { color: var(--accent); }
+  .stat-change.down { color: var(--red); }
+
+  /* Section headers */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .section-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .section-sub {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+    margin-left: 8px;
+  }
+
+  /* Table */
+  .table-wrap {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+
+  table { width: 100%; border-collapse: collapse; }
+
+  thead th {
+    padding: 10px 16px;
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    text-align: left;
+    background: var(--bg3);
+    border-bottom: 1px solid var(--border);
+    font-weight: 400;
+  }
+
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+    cursor: pointer;
+  }
+
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--bg3); }
+
+  td {
+    padding: 12px 16px;
+    font-size: 13px;
+    font-family: var(--mono);
+    color: var(--text2);
+  }
+
+  td.market-name {
+    font-family: var(--sans);
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--text);
+    max-width: 260px;
+  }
+
+  .market-name-inner {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-family: var(--mono);
+    font-weight: 700;
+  }
+
+  .tag-politics { background: rgba(77,159,255,0.1); color: var(--blue); }
+  .tag-crypto { background: rgba(255,209,102,0.1); color: var(--yellow); }
+  .tag-sports { background: rgba(0,229,160,0.1); color: var(--accent); }
+  .tag-finance { background: rgba(255,77,106,0.1); color: var(--red); }
+
+  .prob-bar-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .prob-bar {
+    width: 60px;
+    height: 4px;
+    background: var(--bg4);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .prob-bar-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+  }
+
+  .prob-bar-fill.red { background: var(--red); }
+
+  .signal-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-family: var(--mono);
+    font-weight: 700;
+  }
+
+  .signal-buy { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(0,229,160,0.2); }
+  .signal-sell { background: var(--red-dim); color: var(--red); border: 1px solid rgba(255,77,106,0.2); }
+  .signal-hold { background: rgba(255,209,102,0.08); color: var(--yellow); border: 1px solid rgba(255,209,102,0.2); }
+
+  /* Activity feed */
+  .activity-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .activity-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    animation: fadeIn 0.4s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .activity-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 14px;
+  }
+
+  .ai-buy { background: var(--accent-dim); }
+  .ai-sell { background: var(--red-dim); }
+  .ai-info { background: rgba(77,159,255,0.1); }
+
+  .activity-content { flex: 1; }
+
+  .activity-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 3px;
+    line-height: 1.4;
+  }
+
+  .activity-meta {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+  }
+
+  .activity-meta span { color: var(--accent); }
+
+  /* Strategy config */
+  .config-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .config-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+
+  .config-card-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .config-card-desc {
+    font-size: 11px;
+    color: var(--text3);
+    margin-bottom: 16px;
+    line-height: 1.5;
+  }
+
+  .form-group { margin-bottom: 14px; }
+
+  label {
+    display: block;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  input[type="text"],
+  input[type="number"],
+  select,
+  textarea {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: rgba(0,229,160,0.4);
+  }
+
+  select { cursor: pointer; }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .range-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .range-val {
+    font-size: 13px;
+    font-family: var(--mono);
+    color: var(--accent);
+    min-width: 40px;
+    text-align: right;
+  }
+
+  .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--text2);
+  }
+
+  input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 14px;
+    height: 14px;
+    cursor: pointer;
+  }
+
+  /* Console */
+  .console {
+    background: #04080c;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.8;
+    height: 220px;
+    overflow-y: auto;
+    color: var(--text2);
+  }
+
+  .console-line { display: flex; gap: 12px; }
+  .console-time { color: var(--text3); flex-shrink: 0; }
+  .console-ok { color: var(--accent); }
+  .console-err { color: var(--red); }
+  .console-info { color: var(--blue); }
+  .console-warn { color: var(--yellow); }
+
+  /* ── RIGHT PANEL ── */
+  .right-panel {
+    border-left: 1px solid var(--border);
+    background: var(--bg2);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .panel-section {
+    padding: 20px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .panel-title {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 14px;
+  }
+
+  /* Wallet */
+  .wallet-addr {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+    margin-bottom: 12px;
+    word-break: break-all;
+  }
+
+  .wallet-addr span { color: var(--accent); }
+
+  .balance-big {
+    font-size: 28px;
+    font-weight: 700;
+    font-family: var(--mono);
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+
+  .balance-sub {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+    margin-bottom: 16px;
+  }
+
+  .wallet-btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .wallet-btn {
+    padding: 8px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+    font-family: var(--sans);
+  }
+
+  .wallet-btn-deposit {
+    background: var(--accent);
+    color: #000;
+  }
+
+  .wallet-btn-deposit:hover { background: #00ffb3; }
+
+  .wallet-btn-withdraw {
+    background: var(--bg4);
+    color: var(--text2);
+    border: 1px solid var(--border2);
+  }
+
+  .wallet-btn-withdraw:hover { background: var(--bg3); color: var(--text); }
+
+  /* Positions */
+  .position-item {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .position-item:last-child { border-bottom: none; }
+
+  .pos-market {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 6px;
+    line-height: 1.3;
+  }
+
+  .pos-details {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 4px;
+  }
+
+  .pos-detail {
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text3);
+  }
+
+  .pos-detail strong { display: block; color: var(--text2); font-weight: 400; }
+
+  /* Order form */
+  .order-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .side-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    background: var(--bg4);
+    border-radius: 8px;
+    padding: 4px;
+  }
+
+  .side-btn {
+    padding: 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    font-family: var(--sans);
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    color: var(--text3);
+    transition: all 0.2s;
+  }
+
+  .side-btn.active-buy { background: var(--accent); color: #000; }
+  .side-btn.active-sell { background: var(--red); color: #fff; }
+
+  .order-summary {
+    background: var(--bg4);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+    line-height: 2;
+  }
+
+  .order-summary div { display: flex; justify-content: space-between; }
+  .order-summary span:last-child { color: var(--text2); }
+
+  /* Risk meter */
+  .risk-meter {
+    margin-top: 8px;
+  }
+
+  .risk-bar {
+    height: 6px;
+    background: var(--bg4);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+
+  .risk-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--yellow) 60%, var(--red));
+    width: 35%;
+    transition: width 0.4s;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  /* Copy bot section */
+  .copy-wallet-input {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .copy-wallet-input input { flex: 1; }
+
+  .wallet-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+
+  .wallet-card:hover { border-color: var(--border2); }
+  .wallet-card.selected { border-color: rgba(0,229,160,0.4); background: var(--accent-dim); }
+
+  .wallet-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .wallet-card-addr {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text2);
+  }
+
+  .wallet-card-pnl {
+    font-size: 13px;
+    font-family: var(--mono);
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .wallet-card-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text3);
+  }
+
+  .wallet-card-stats div strong { display: block; color: var(--text2); font-size: 12px; }
+
+  /* Chart placeholder */
+  .chart-area {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    height: 180px;
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .chart-area::before {
+    content: 'P&L CURVE';
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text3);
+    letter-spacing: 1.5px;
+  }
+
+  .chart-value {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    font-size: 18px;
+    font-family: var(--mono);
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .bar {
+    flex: 1;
+    border-radius: 3px 3px 0 0;
+    min-height: 4px;
+    transition: height 0.5s ease;
+  }
+
+  .bar.pos { background: rgba(0,229,160,0.5); }
+  .bar.neg { background: rgba(255,77,106,0.5); border-radius: 0 0 3px 3px; align-self: flex-start; }
+
+  .chart-line {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    right: 20px;
+    height: 120px;
+    pointer-events: none;
+  }
+
+  /* Notification */
+  .notif {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .notif-item {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    animation: slideIn 0.3s ease;
+    min-width: 260px;
+    max-width: 320px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+
+  @keyframes slideIn {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+
+  .notif-icon { font-size: 16px; }
+
+  .notif-text { flex: 1; }
+  .notif-title { font-weight: 600; color: var(--text); margin-bottom: 2px; }
+  .notif-sub { font-family: var(--mono); color: var(--text3); font-size: 11px; }
+
+  /* Mobile hide */
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: auto; }
+    .sidebar, .right-panel { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 16 16" fill="none">
+        <path d="M2 14L6 6L10 10L14 2" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    Poly<span>Bot</span>
+  </div>
+  <div class="header-right">
+    <div class="status-pill"><div class="dot"></div>BOT ACTIVE</div>
+    <button class="btn btn-ghost" onclick="showNotif('⚙️', 'Settings', 'Feature coming soon')">Settings</button>
+    <button class="btn btn-primary" id="connectBtn" onclick="connectWallet()">Connect Wallet</button>
+  </div>
+</header>
+
+<!-- WALLET MODAL (shown when MetaMask not detected in mobile) -->
+<div id="walletModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:200;align-items:center;justify-content:center;backdrop-filter:blur(4px)">
+  <div style="background:var(--bg2);border:1px solid var(--border2);border-radius:16px;padding:32px;max-width:400px;width:90%;text-align:center">
+    <div style="font-size:32px;margin-bottom:12px">🦊</div>
+    <div style="font-size:18px;font-weight:700;margin-bottom:8px">Open in MetaMask</div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:24px;line-height:1.6">
+      To connect your MetaMask mobile wallet, you need to open this site inside the MetaMask app browser — not in Safari or Chrome.
+    </div>
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:20px;font-family:var(--mono);font-size:12px;color:var(--accent);word-break:break-all" id="siteUrl"></div>
+    <div style="font-size:12px;color:var(--text3);margin-bottom:20px;line-height:1.8;text-align:left">
+      <strong style="color:var(--text2);display:block;margin-bottom:8px">How to connect:</strong>
+      1. Open the <strong style="color:var(--text)">MetaMask app</strong><br>
+      2. Tap the <strong style="color:var(--text)">browser icon</strong> at the bottom (globe icon)<br>
+      3. Paste or type this site's URL<br>
+      4. Tap <strong style="color:var(--accent)">Connect Wallet</strong> — MetaMask will auto-detect
+    </div>
+    <button class="btn btn-primary" style="width:100%;margin-bottom:10px" onclick="copyUrl()">Copy Site URL</button>
+    <button class="btn btn-ghost" style="width:100%" onclick="document.getElementById('walletModal').style.display='none'">Dismiss</button>
+  </div>
+</div>
+
+<!-- APP LAYOUT -->
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="bot-toggle">
+      <div class="bot-toggle-header">
+        <span class="bot-label">Bot Engine</span>
+        <label class="toggle-switch">
+          <input type="checkbox" id="botToggle" checked onchange="toggleBot(this.checked)">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="bot-stat"><span>Trades today</span><span id="tradeCount">14</span></div>
+      <div class="bot-stat"><span>Win rate</span><span>71%</span></div>
+      <div class="bot-stat"><span>Uptime</span><span>6h 42m</span></div>
+    </div>
+
+    <div class="sidebar-section">Navigation</div>
+
+    <div class="nav-item active" onclick="showTab('dashboard', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      Dashboard
+      <span class="nav-badge green">Live</span>
+    </div>
+
+    <div class="nav-item" onclick="showTab('markets', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Market Scanner
+      <span class="nav-badge">47</span>
+    </div>
+
+    <div class="nav-item" onclick="showTab('strategy', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+      Strategy Config
+    </div>
+
+    <div class="nav-item" onclick="showTab('copy', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Copy Trading
+    </div>
+
+    <div class="nav-item" onclick="showTab('positions', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+      Positions
+      <span class="nav-badge">8</span>
+    </div>
+
+    <div class="sidebar-section">System</div>
+
+    <div class="nav-item" onclick="showTab('logs', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      Bot Logs
+    </div>
+
+    <div class="nav-item" onclick="showNotif('⚠️', 'Emergency Stop', 'All positions closed. Bot halted.')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+      Emergency Stop
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+    <div class="tabs">
+      <div class="tab active" id="tab-dashboard">Dashboard</div>
+      <div class="tab" id="tab-markets">Market Scanner</div>
+      <div class="tab" id="tab-strategy">Strategy</div>
+      <div class="tab" id="tab-copy">Copy Trading</div>
+      <div class="tab" id="tab-positions">Positions</div>
+      <div class="tab" id="tab-logs">Logs</div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div class="tab-panel active" id="panel-dashboard">
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-label">Portfolio Value</div>
+          <div class="stat-value green" id="portfolio">$2,847.50</div>
+          <div class="stat-change up" id="port-change">↑ +$184.20 today</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total P&L</div>
+          <div class="stat-value green">+$634.80</div>
+          <div class="stat-change up">↑ +28.7% all time</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Open Positions</div>
+          <div class="stat-value">8</div>
+          <div class="stat-change" style="color:var(--text3)">4 YES · 4 NO</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Orders Today</div>
+          <div class="stat-value" id="ordersToday">14</div>
+          <div class="stat-change up">↑ 10 filled · 4 pending</div>
+        </div>
+      </div>
+
+      <!-- P&L Chart -->
+      <div class="chart-area" id="chartArea">
+        <div class="chart-value">+$634.80</div>
+        <svg class="chart-line" viewBox="0 0 560 120" preserveAspectRatio="none">
+          <polyline fill="none" stroke="rgba(0,229,160,0.6)" stroke-width="2"
+            points="0,90 40,75 80,82 120,60 160,45 200,55 240,30 280,38 320,25 360,35 400,18 440,28 480,12 520,20 560,8"/>
+          <polyline fill="rgba(0,229,160,0.06)" stroke="none"
+            points="0,90 40,75 80,82 120,60 160,45 200,55 240,30 280,38 320,25 360,35 400,18 440,28 480,12 520,20 560,8 560,120 0,120"/>
+        </svg>
+      </div>
+
+      <!-- Recent Activity -->
+      <div class="section-header">
+        <div>
+          <span class="section-title">Recent Bot Activity</span>
+          <span class="section-sub">Auto-refreshing</span>
+        </div>
+        <button class="btn btn-ghost" style="font-size:12px;padding:6px 12px" onclick="addActivity()">+ Simulate Trade</button>
+      </div>
+
+      <div class="activity-feed" id="activityFeed">
+        <div class="activity-item">
+          <div class="activity-icon ai-buy">🤖</div>
+          <div class="activity-content">
+            <div class="activity-title">BUY 25 YES shares — "Will Fed cut rates in May 2026?"</div>
+            <div class="activity-meta">@ $0.62 · Cost: <span>$15.50 USDC</span> · <span>2 min ago</span> · Signal: RSI oversold + news spike</div>
+          </div>
+        </div>
+        <div class="activity-item">
+          <div class="activity-icon ai-sell">📉</div>
+          <div class="activity-content">
+            <div class="activity-title">SELL 40 NO shares — "Will BTC hit $100k before June?"</div>
+            <div class="activity-meta">@ $0.38 · Profit: <span>+$8.20 USDC</span> · <span>18 min ago</span> · Signal: Target reached</div>
+          </div>
+        </div>
+        <div class="activity-item">
+          <div class="activity-icon ai-info">🔍</div>
+          <div class="activity-content">
+            <div class="activity-title">Market scan complete — 47 markets evaluated, 3 signals found</div>
+            <div class="activity-meta">Categories: Politics (2), Crypto (1) · <span>34 min ago</span></div>
+          </div>
+        </div>
+        <div class="activity-item">
+          <div class="activity-icon ai-buy">🤖</div>
+          <div class="activity-content">
+            <div class="activity-title">BUY 18 YES shares — "Will Ethereum ETF launch in Q2 2026?"</div>
+            <div class="activity-meta">@ $0.71 · Cost: <span>$12.78 USDC</span> · <span>1h ago</span> · Signal: Copy wallet 0x4f2a...c831</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MARKETS -->
+    <div class="tab-panel" id="panel-markets">
+      <div class="section-header">
+        <div>
+          <span class="section-title">Market Scanner</span>
+          <span class="section-sub">47 markets · Updated 30s ago</span>
+        </div>
+        <div style="display:flex;gap:8px">
+          <select style="width:auto;padding:7px 12px;font-size:12px">
+            <option>All Categories</option>
+            <option>Politics</option>
+            <option>Crypto</option>
+            <option>Sports</option>
+            <option>Finance</option>
+          </select>
+          <button class="btn btn-primary" style="font-size:12px;padding:7px 14px" onclick="showNotif('🔍', 'Scanning', 'Scanning 47 markets for signals...')">Scan Now</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Market</th>
+              <th>Category</th>
+              <th>YES Prob</th>
+              <th>Volume 24h</th>
+              <th>Liquidity</th>
+              <th>Signal</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="marketsTable">
+            <tr onclick="selectMarket('Will the Fed cut rates in May 2026?', 0.62)">
+              <td class="market-name"><div class="market-name-inner">Will the Fed cut rates in May 2026?</div></td>
+              <td><span class="tag tag-politics">Politics</span></td>
+              <td>
+                <div class="prob-bar-wrap">
+                  <div class="prob-bar"><div class="prob-bar-fill" style="width:62%"></div></div>
+                  <span style="font-size:12px;color:var(--accent)">62%</span>
+                </div>
+              </td>
+              <td>$184,200</td>
+              <td>$42,100</td>
+              <td><span class="signal-badge signal-buy">▲ BUY YES</span></td>
+              <td><button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="event.stopPropagation();showNotif('✅','Order Placed','BUY YES @ $0.62 · 25 shares')">Trade</button></td>
+            </tr>
+            <tr onclick="selectMarket('Will BTC close above $90k in April 2026?', 0.44)">
+              <td class="market-name"><div class="market-name-inner">Will BTC close above $90k in April 2026?</div></td>
+              <td><span class="tag tag-crypto">Crypto</span></td>
+              <td>
+                <div class="prob-bar-wrap">
+                  <div class="prob-bar"><div class="prob-bar-fill red" style="width:44%"></div></div>
+                  <span style="font-size:12px;color:var(--red)">44%</span>
+                </div>
+              </td>
+              <td>$891,500</td>
+              <td>$210,000</td>
+              <td><span class="signal-badge signal-sell">▼ BUY NO</span></td>
+              <td><button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="event.stopPropagation();showNotif('✅','Order Placed','BUY NO @ $0.56 · 18 shares')">Trade</button></td>
+            </tr>
+            <tr onclick="selectMarket('Will ETH ETF launch Q2 2026?', 0.71)">
+              <td class="market-name"><div class="market-name-inner">Will ETH ETF launch Q2 2026?</div></td>
+              <td><span class="tag tag-crypto">Crypto</span></td>
+              <td>
+                <div class="prob-bar-wrap">
+                  <div class="prob-bar"><div class="prob-bar-fill" style="width:71%"></div></div>
+                  <span style="font-size:12px;color:var(--accent)">71%</span>
+                </div>
+              </td>
+              <td>$320,800</td>
+              <td>$88,400</td>
+              <td><span class="signal-badge signal-hold">◆ HOLD</span></td>
+              <td><button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="event.stopPropagation();showNotif('✅','Order Placed','BUY YES @ $0.71 · 10 shares')">Trade</button></td>
+            </tr>
+            <tr onclick="selectMarket('Will NZ GDP grow in Q1 2026?', 0.38)">
+              <td class="market-name"><div class="market-name-inner">Will NZ GDP grow in Q1 2026?</div></td>
+              <td><span class="tag tag-finance">Finance</span></td>
+              <td>
+                <div class="prob-bar-wrap">
+                  <div class="prob-bar"><div class="prob-bar-fill red" style="width:38%"></div></div>
+                  <span style="font-size:12px;color:var(--red)">38%</span>
+                </div>
+              </td>
+              <td>$28,400</td>
+              <td>$9,200</td>
+              <td><span class="signal-badge signal-buy">▲ BUY YES</span></td>
+              <td><button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="event.stopPropagation();showNotif('✅','Order Placed','BUY YES @ $0.38 · 30 shares')">Trade</button></td>
+            </tr>
+            <tr onclick="selectMarket('Will All Blacks win the 2026 Rugby Championship?', 0.58)">
+              <td class="market-name"><div class="market-name-inner">Will All Blacks win the 2026 Rugby Championship?</div></td>
+              <td><span class="tag tag-sports">Sports</span></td>
+              <td>
+                <div class="prob-bar-wrap">
+                  <div class="prob-bar"><div class="prob-bar-fill" style="width:58%"></div></div>
+                  <span style="font-size:12px;color:var(--accent)">58%</span>
+                </div>
+              </td>
+              <td>$14,200</td>
+              <td>$5,800</td>
+              <td><span class="signal-badge signal-buy">▲ BUY YES</span></td>
+              <td><button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="event.stopPropagation();showNotif('✅','Order Placed','BUY YES @ $0.58 · 20 shares')">Trade</button></td>
+            </tr>
+            <tr onclick="selectMarket('Will gold hit $5000 by end of 2026?', 0.29)">
+              <td class="market-name"><div class="market-name-inner">Will gold hit $5000 by end of 2026?</div></td>
+              <td><span class="tag tag-finance">Finance</span></td>
+              <td>
+                <div class="prob-bar-wrap">
+                  <div class="prob-bar"><div class="prob-bar-fill red" style="width:29%"></div></div>
+                  <span style="font-size:12px;color:var(--red)">29%</span>
+                </div>
+              </td>
+              <td>$67,400</td>
+              <td>$22,100</td>
+              <td><span class="signal-badge signal-hold">◆ HOLD</span></td>
+              <td><button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="event.stopPropagation()">Trade</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- STRATEGY -->
+    <div class="tab-panel" id="panel-strategy">
+      <div class="config-grid">
+        <div class="config-card">
+          <div class="config-card-title">Signal Engine</div>
+          <div class="config-card-desc">Define what triggers the bot to buy or sell shares</div>
+
+          <div class="form-group">
+            <label>Primary Strategy</label>
+            <select>
+              <option>Probability Mispricing</option>
+              <option>News Sentiment Analysis</option>
+              <option>Market Making</option>
+              <option>Copy Trading Only</option>
+              <option>Mean Reversion</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Min Market Liquidity (USDC)</label>
+            <input type="number" value="5000" placeholder="5000">
+          </div>
+
+          <div class="form-group">
+            <label>Min Probability Edge (%)</label>
+            <div class="range-row">
+              <input type="range" min="1" max="20" value="8" oninput="this.nextElementSibling.textContent=this.value+'%'">
+              <span class="range-val">8%</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Scan Interval (seconds)</label>
+            <input type="number" value="30" min="10">
+          </div>
+
+          <div class="form-group">
+            <label>Market Categories</label>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
+              <label class="checkbox-row"><input type="checkbox" checked> Politics & Elections</label>
+              <label class="checkbox-row"><input type="checkbox" checked> Crypto & Finance</label>
+              <label class="checkbox-row"><input type="checkbox"> Sports</label>
+              <label class="checkbox-row"><input type="checkbox"> Pop Culture</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="config-card">
+          <div class="config-card-title">Risk Management</div>
+          <div class="config-card-desc">Control position sizing and loss limits</div>
+
+          <div class="form-group">
+            <label>Max Position Size (USDC)</label>
+            <input type="number" value="50" placeholder="50">
+          </div>
+
+          <div class="form-group">
+            <label>Max Total Exposure (USDC)</label>
+            <input type="number" value="500" placeholder="500">
+          </div>
+
+          <div class="form-group">
+            <label>Daily Loss Limit (USDC)</label>
+            <input type="number" value="100" placeholder="100">
+          </div>
+
+          <div class="form-group">
+            <label>Take Profit Target (%)</label>
+            <div class="range-row">
+              <input type="range" min="10" max="100" value="30" oninput="this.nextElementSibling.textContent=this.value+'%'">
+              <span class="range-val">30%</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Stop Loss (%)</label>
+            <div class="range-row">
+              <input type="range" min="5" max="80" value="20" oninput="this.nextElementSibling.textContent=this.value+'%'">
+              <span class="range-val">20%</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Order Type</label>
+            <select>
+              <option>GTC Limit (Maker — no fees)</option>
+              <option>FOK Market (Taker — 2% fee)</option>
+              <option>Adaptive (limit first, then market)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="config-card" style="margin-bottom:16px">
+        <div class="config-card-title">API Credentials</div>
+        <div class="config-card-desc">Your keys are stored locally and never transmitted. The bot signs orders with your private key via EIP-712.</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+          <div class="form-group" style="margin:0">
+            <label>API Key</label>
+            <input type="text" placeholder="pk_live_..." value="pk_live_••••••••">
+          </div>
+          <div class="form-group" style="margin:0">
+            <label>API Secret</label>
+            <input type="text" placeholder="••••••••" value="••••••••••••••••">
+          </div>
+          <div class="form-group" style="margin:0">
+            <label>Passphrase</label>
+            <input type="text" placeholder="••••••••" value="••••••••">
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:12px">
+        <button class="btn btn-primary" onclick="showNotif('✅','Config Saved','Strategy configuration updated and applied')">Save Configuration</button>
+        <button class="btn btn-ghost" onclick="showNotif('🧪','Dry Run','Running 24h backtest in sandbox mode...')">Run Backtest</button>
+        <button class="btn btn-danger" onclick="showNotif('⚠️','Reset','Configuration reset to defaults')">Reset Defaults</button>
+      </div>
+    </div>
+
+    <!-- COPY TRADING -->
+    <div class="tab-panel" id="panel-copy">
+      <div class="section-header">
+        <span class="section-title">Copy Trading</span>
+        <span class="section-sub">Mirror top Polymarket wallets automatically</span>
+      </div>
+
+      <div class="copy-wallet-input">
+        <input type="text" placeholder="Enter wallet address to track (0x...)" id="copyWalletInput">
+        <button class="btn btn-primary" onclick="addWalletTrack()">Track Wallet</button>
+      </div>
+
+      <div style="margin-bottom:14px;font-size:11px;font-family:var(--mono);color:var(--text3)">TOP PERFORMING WALLETS — click to select</div>
+
+      <div class="wallet-card selected" onclick="selectWallet(this)">
+        <div class="wallet-card-top">
+          <span class="wallet-card-addr">0x4f2a...c831</span>
+          <span class="wallet-card-pnl">+$18,420 (↑142%)</span>
+        </div>
+        <div class="wallet-card-stats">
+          <div><strong>284</strong>trades</div>
+          <div><strong>74%</strong>win rate</div>
+          <div><strong>Politics</strong>specialty</div>
+        </div>
+      </div>
+
+      <div class="wallet-card" onclick="selectWallet(this)">
+        <div class="wallet-card-top">
+          <span class="wallet-card-addr">0x9d1f...7b22</span>
+          <span class="wallet-card-pnl">+$9,810 (↑88%)</span>
+        </div>
+        <div class="wallet-card-stats">
+          <div><strong>192</strong>trades</div>
+          <div><strong>68%</strong>win rate</div>
+          <div><strong>Crypto</strong>specialty</div>
+        </div>
+      </div>
+
+      <div class="wallet-card" onclick="selectWallet(this)">
+        <div class="wallet-card-top">
+          <span class="wallet-card-addr">0x2c88...a419</span>
+          <span class="wallet-card-pnl">+$6,200 (↑54%)</span>
+        </div>
+        <div class="wallet-card-stats">
+          <div><strong>441</strong>trades</div>
+          <div><strong>61%</strong>win rate</div>
+          <div><strong>Finance</strong>specialty</div>
+        </div>
+      </div>
+
+      <div style="margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div class="config-card">
+          <div class="config-card-title">Copy Settings</div>
+          <div class="config-card-desc">For selected wallet 0x4f2a...c831</div>
+          <div class="form-group">
+            <label>Copy Ratio (%)</label>
+            <div class="range-row">
+              <input type="range" min="5" max="100" value="20" oninput="this.nextElementSibling.textContent=this.value+'%'">
+              <span class="range-val">20%</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Max Copy Size (USDC)</label>
+            <input type="number" value="30">
+          </div>
+          <div class="form-group">
+            <label>Copy Delay (seconds)</label>
+            <input type="number" value="5" min="0">
+          </div>
+          <label class="checkbox-row"><input type="checkbox" checked> Copy BUY orders</label><br><br>
+          <label class="checkbox-row"><input type="checkbox"> Copy SELL orders</label>
+          <div style="margin-top:14px">
+            <button class="btn btn-primary" style="width:100%" onclick="showNotif('🔗','Copy Bot Active','Now mirroring 0x4f2a...c831 at 20% ratio')">Activate Copy Bot</button>
+          </div>
+        </div>
+
+        <div class="config-card">
+          <div class="config-card-title">Recent Copies</div>
+          <div class="config-card-desc">Trades mirrored from 0x4f2a...c831</div>
+          <div style="display:flex;flex-direction:column;gap:8px;font-size:12px;font-family:var(--mono)">
+            <div style="display:flex;justify-content:space-between;color:var(--text2)"><span>BUY YES · Fed rates</span><span style="color:var(--accent)">+$4.20</span></div>
+            <div style="display:flex;justify-content:space-between;color:var(--text2)"><span>BUY NO · BTC $90k</span><span style="color:var(--accent)">+$2.80</span></div>
+            <div style="display:flex;justify-content:space-between;color:var(--text2)"><span>BUY YES · ETH ETF</span><span style="color:var(--text3)">Pending</span></div>
+            <div style="display:flex;justify-content:space-between;color:var(--text2)"><span>BUY YES · Gold $5k</span><span style="color:var(--red)">-$1.40</span></div>
+            <div style="display:flex;justify-content:space-between;color:var(--text2)"><span>BUY NO · Rate hike</span><span style="color:var(--accent)">+$6.10</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- POSITIONS -->
+    <div class="tab-panel" id="panel-positions">
+      <div class="section-header">
+        <span class="section-title">Open Positions</span>
+        <span class="section-sub">8 active · $482 deployed</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Market</th>
+              <th>Side</th>
+              <th>Shares</th>
+              <th>Avg Price</th>
+              <th>Current</th>
+              <th>P&L</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="market-name" style="max-width:200px"><div class="market-name-inner">Will Fed cut rates in May 2026?</div></td>
+              <td><span class="signal-badge signal-buy">YES</span></td>
+              <td>25</td>
+              <td>$0.58</td>
+              <td style="color:var(--accent)">$0.62</td>
+              <td style="color:var(--accent)">+$1.00</td>
+              <td><button class="btn btn-danger" style="font-size:11px;padding:4px 10px" onclick="showNotif('✅','Sold','25 YES shares @ $0.62')">Close</button></td>
+            </tr>
+            <tr>
+              <td class="market-name" style="max-width:200px"><div class="market-name-inner">Will BTC close above $90k in April?</div></td>
+              <td><span class="signal-badge signal-sell">NO</span></td>
+              <td>40</td>
+              <td>$0.60</td>
+              <td style="color:var(--accent)">$0.56</td>
+              <td style="color:var(--accent)">+$1.60</td>
+              <td><button class="btn btn-danger" style="font-size:11px;padding:4px 10px" onclick="showNotif('✅','Sold','40 NO shares @ $0.56')">Close</button></td>
+            </tr>
+            <tr>
+              <td class="market-name" style="max-width:200px"><div class="market-name-inner">Will ETH ETF launch Q2 2026?</div></td>
+              <td><span class="signal-badge signal-buy">YES</span></td>
+              <td>18</td>
+              <td>$0.68</td>
+              <td style="color:var(--accent)">$0.71</td>
+              <td style="color:var(--accent)">+$0.54</td>
+              <td><button class="btn btn-danger" style="font-size:11px;padding:4px 10px" onclick="showNotif('✅','Sold','18 YES shares @ $0.71')">Close</button></td>
+            </tr>
+            <tr>
+              <td class="market-name" style="max-width:200px"><div class="market-name-inner">Will NZ GDP grow in Q1 2026?</div></td>
+              <td><span class="signal-badge signal-buy">YES</span></td>
+              <td>30</td>
+              <td>$0.41</td>
+              <td style="color:var(--red)">$0.38</td>
+              <td style="color:var(--red)">-$0.90</td>
+              <td><button class="btn btn-danger" style="font-size:11px;padding:4px 10px" onclick="showNotif('✅','Sold','30 YES shares @ $0.38')">Close</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="display:flex;gap:12px">
+        <button class="btn btn-danger" onclick="showNotif('⚠️','All Closed','8 positions closed. $482 USDC returned to wallet.')">Close All Positions</button>
+        <button class="btn btn-ghost" onclick="showNotif('✅','Redeemed','Winning shares redeemed for USDC via smart contract')">Redeem Winnings</button>
+      </div>
+    </div>
+
+    <!-- LOGS -->
+    <div class="tab-panel" id="panel-logs">
+      <div class="section-header">
+        <span class="section-title">Bot Logs</span>
+        <button class="btn btn-ghost" style="font-size:12px;padding:6px 12px" onclick="addLog()">+ Add Log Entry</button>
+      </div>
+      <div class="console" id="console">
+        <div class="console-line"><span class="console-time">[06:42:01]</span><span class="console-ok"> ✓ Bot engine started. Strategy: Probability Mispricing</span></div>
+        <div class="console-line"><span class="console-time">[06:42:02]</span><span class="console-info"> ℹ Connecting to Polymarket CLOB API...</span></div>
+        <div class="console-line"><span class="console-time">[06:42:03]</span><span class="console-ok"> ✓ CLOB API connected. Chain: Polygon (137)</span></div>
+        <div class="console-line"><span class="console-time">[06:42:03]</span><span class="console-ok"> ✓ WebSocket stream active. Receiving market data...</span></div>
+        <div class="console-line"><span class="console-time">[06:42:05]</span><span class="console-info"> ℹ Scanning 47 markets for mispricing opportunities...</span></div>
+        <div class="console-line"><span class="console-time">[06:43:12]</span><span class="console-ok"> ✓ Signal found: BUY YES — "Will Fed cut rates in May 2026?" @ 0.62 (edge: +8.4%)</span></div>
+        <div class="console-line"><span class="console-time">[06:43:12]</span><span class="console-info"> ℹ Signing order with EIP-712... Order hash: 0x8f4a...</span></div>
+        <div class="console-line"><span class="console-time">[06:43:13]</span><span class="console-ok"> ✓ Order submitted. Fill: 25 YES @ $0.62. Cost: 15.50 USDC</span></div>
+        <div class="console-line"><span class="console-time">[06:58:01]</span><span class="console-ok"> ✓ Copy trade detected from 0x4f2a...c831: BUY YES ETH ETF</span></div>
+        <div class="console-line"><span class="console-time">[06:58:06]</span><span class="console-ok"> ✓ Copy order placed: 18 YES @ $0.71. Cost: 12.78 USDC</span></div>
+        <div class="console-line"><span class="console-time">[07:12:44]</span><span class="console-warn"> ⚠ Market "Will BTC hit $90k?" approaching daily volume cap</span></div>
+        <div class="console-line"><span class="console-time">[07:18:30]</span><span class="console-ok"> ✓ Take-profit triggered: SELL 40 NO @ $0.38. Profit: +$8.20 USDC</span></div>
+        <div class="console-line"><span class="console-time">[07:42:01]</span><span class="console-info"> ℹ Heartbeat OK. 8 open positions. Portfolio: $2,847.50</span></div>
+        <div class="console-line"><span class="console-time">[13:24:01]</span><span class="console-ok"> ✓ Current session: 14 trades. Win rate: 71%. P&L: +$184.20</span></div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- RIGHT PANEL -->
+  <aside class="right-panel">
+    <!-- Wallet -->
+    <div class="panel-section">
+      <div class="panel-title">Wallet</div>
+      <div class="wallet-addr">Polygon · <span>0x7a3f...e291</span></div>
+      <div class="balance-big">2,847.50</div>
+      <div class="balance-sub">USDC available · $482 deployed</div>
+      <div class="wallet-btn-row">
+        <button class="wallet-btn wallet-btn-deposit" onclick="showNotif('💰','Deposit','Redirecting to Polygon USDC deposit...')">Deposit</button>
+        <button class="wallet-btn wallet-btn-withdraw" onclick="showNotif('💸','Withdraw','Enter amount to withdraw to MetaMask...')">Withdraw</button>
+      </div>
+    </div>
+
+    <!-- Quick Order -->
+    <div class="panel-section">
+      <div class="panel-title">Quick Order</div>
+      <div class="order-form">
+        <input type="text" placeholder="Market name or paste token ID" id="orderMarket" style="font-size:12px">
+        <div class="side-toggle">
+          <button class="side-btn active-buy" id="buyBtn" onclick="setSide('buy')">BUY YES</button>
+          <button class="side-btn" id="sellBtn" onclick="setSide('sell')">BUY NO</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div>
+            <label>Price</label>
+            <input type="number" placeholder="0.62" step="0.01" min="0.01" max="0.99" id="orderPrice" oninput="updateSummary()">
+          </div>
+          <div>
+            <label>Size (USDC)</label>
+            <input type="number" placeholder="25" id="orderSize" oninput="updateSummary()">
+          </div>
+        </div>
+        <div class="order-summary" id="orderSummary">
+          <div><span>Shares</span><span id="sumShares">—</span></div>
+          <div><span>Cost</span><span id="sumCost">—</span></div>
+          <div><span>Payout (win)</span><span id="sumPayout">—</span></div>
+          <div><span>Max profit</span><span id="sumProfit">—</span></div>
+        </div>
+        <button class="btn btn-primary" style="width:100%" onclick="placeOrder()">Place Order</button>
+      </div>
+    </div>
+
+    <!-- Risk -->
+    <div class="panel-section">
+      <div class="panel-title">Risk Exposure</div>
+      <div class="risk-meter">
+        <div style="display:flex;justify-content:space-between;font-size:11px;font-family:var(--mono);color:var(--text3)">
+          <span>Portfolio at risk</span>
+          <span style="color:var(--yellow)">16.9%</span>
+        </div>
+        <div class="risk-bar">
+          <div class="risk-fill" style="width:16.9%"></div>
+        </div>
+        <div style="margin-top:10px;font-size:11px;font-family:var(--mono);color:var(--text3);line-height:2">
+          <div style="display:flex;justify-content:space-between"><span>Daily limit used</span><span style="color:var(--text2)">$0 / $100</span></div>
+          <div style="display:flex;justify-content:space-between"><span>Max position</span><span style="color:var(--text2)">$50 USDC</span></div>
+          <div style="display:flex;justify-content:space-between"><span>Avg win size</span><span style="color:var(--accent)">+$4.20</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settlement info -->
+    <div class="panel-section">
+      <div class="panel-title">Settlement</div>
+      <div style="font-size:11px;font-family:var(--mono);color:var(--text3);line-height:2">
+        <div style="display:flex;justify-content:space-between"><span>Network</span><span style="color:var(--text2)">Polygon (137)</span></div>
+        <div style="display:flex;justify-content:space-between"><span>Currency</span><span style="color:var(--text2)">USDC.e → USDC</span></div>
+        <div style="display:flex;justify-content:space-between"><span>Oracle</span><span style="color:var(--text2)">UMA Optimistic</span></div>
+        <div style="display:flex;justify-content:space-between"><span>Gas (MATIC)</span><span style="color:var(--accent)">0.24 MATIC</span></div>
+        <div style="display:flex;justify-content:space-between"><span>Maker fees</span><span style="color:var(--accent)">0%</span></div>
+        <div style="display:flex;justify-content:space-between"><span>Taker fees</span><span style="color:var(--yellow)">2%</span></div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- NOTIFICATIONS -->
+<div class="notif" id="notifContainer"></div>
+
+<script>
+  // Tab switching
+  function showTab(name, navItem) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('panel-' + name).classList.add('active');
+    document.getElementById('tab-' + name).classList.add('active');
+    if (navItem) navItem.classList.add('active');
+  }
+
+  // Wire up tabs in header
+  document.querySelectorAll('.tab').forEach((tab, i) => {
+    const names = ['dashboard','markets','strategy','copy','positions','logs'];
+    tab.addEventListener('click', () => showTab(names[i]));
+  });
+
+  // Bot toggle
+  function toggleBot(on) {
+    const pill = document.querySelector('.status-pill');
+    if (on) {
+      pill.innerHTML = '<div class="dot"></div>BOT ACTIVE';
+      pill.style.color = 'var(--accent)';
+      showNotif('🤖', 'Bot Started', 'Engine running. Scanning markets every 30s');
+    } else {
+      pill.innerHTML = '⏸ BOT PAUSED';
+      pill.style.color = 'var(--yellow)';
+      showNotif('⏸', 'Bot Paused', 'No new orders will be placed');
+    }
+  }
+
+  // Notifications
+  function showNotif(icon, title, sub) {
+    const container = document.getElementById('notifContainer');
+    const el = document.createElement('div');
+    el.className = 'notif-item';
+    el.innerHTML = `<span class="notif-icon">${icon}</span><div class="notif-text"><div class="notif-title">${title}</div><div class="notif-sub">${sub}</div></div>`;
+    container.appendChild(el);
+    setTimeout(() => {
+      el.style.transition = 'opacity 0.4s, transform 0.4s';
+      el.style.opacity = '0';
+      el.style.transform = 'translateX(100%)';
+      setTimeout(() => el.remove(), 400);
+    }, 3500);
+  }
+
+  // Order form
+  let currentSide = 'buy';
+
+  function setSide(side) {
+    currentSide = side;
+    document.getElementById('buyBtn').className = 'side-btn' + (side === 'buy' ? ' active-buy' : '');
+    document.getElementById('sellBtn').className = 'side-btn' + (side === 'sell' ? ' active-sell' : '');
+    updateSummary();
+  }
+
+  function updateSummary() {
+    const price = parseFloat(document.getElementById('orderPrice').value);
+    const size = parseFloat(document.getElementById('orderSize').value);
+    if (!price || !size || price <= 0 || price >= 1) return;
+    const shares = (size / price).toFixed(1);
+    const payout = (shares * 1).toFixed(2);
+    const profit = (payout - size).toFixed(2);
+    document.getElementById('sumShares').textContent = shares;
+    document.getElementById('sumCost').textContent = '$' + size.toFixed(2) + ' USDC';
+    document.getElementById('sumPayout').textContent = '$' + payout + ' USDC';
+    document.getElementById('sumProfit').textContent = '+$' + profit + ' USDC (' + ((profit/size)*100).toFixed(1) + '%)';
+  }
+
+  function placeOrder() {
+    const market = document.getElementById('orderMarket').value || 'Selected market';
+    const price = document.getElementById('orderPrice').value;
+    const size = document.getElementById('orderSize').value;
+    if (!price || !size) { showNotif('⚠️', 'Missing Fields', 'Enter price and size to place order'); return; }
+    const side = currentSide === 'buy' ? 'BUY YES' : 'BUY NO';
+    showNotif('✅', 'Order Placed', `${side} @ $${price} · $${size} USDC`);
+    const count = parseInt(document.getElementById('tradeCount').textContent) + 1;
+    document.getElementById('tradeCount').textContent = count;
+    document.getElementById('ordersToday').textContent = count;
+  }
+
+  // Select market from scanner to order form
+  function selectMarket(name, price) {
+    document.getElementById('orderMarket').value = name;
+    document.getElementById('orderPrice').value = price;
+    updateSummary();
+    showNotif('📋', 'Market Selected', name.substring(0, 40) + '...');
+  }
+
+  // Copy trading wallet select
+  function selectWallet(el) {
+    document.querySelectorAll('.wallet-card').forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected');
+  }
+
+  function addWalletTrack() {
+    const val = document.getElementById('copyWalletInput').value;
+    if (!val) { showNotif('⚠️', 'Enter Wallet', 'Paste a Polygon wallet address to track'); return; }
+    showNotif('🔗', 'Wallet Added', 'Now tracking ' + val.substring(0,10) + '...');
+    document.getElementById('copyWalletInput').value = '';
+  }
+
+  // Activity feed simulation
+  const tradeTemplates = [
+    { icon: '🤖', cls: 'ai-buy', title: 'BUY 20 YES shares — "Will RBA cut rates in Q2 2026?"', meta: '@ $0.54 · Cost: <span>$10.80 USDC</span> · <span>just now</span> · Signal: Probability edge +9%' },
+    { icon: '📉', cls: 'ai-sell', title: 'SELL 15 NO shares — "Will gold hit $5000 by Dec 2026?"', meta: '@ $0.71 · Profit: <span>+$3.15 USDC</span> · <span>just now</span> · Signal: Take-profit hit' },
+    { icon: '🔍', cls: 'ai-info', title: 'Market scan — 2 new signals detected in Crypto category', meta: 'Processing BTC & ETH markets · <span>just now</span>' },
+  ];
+
+  function addActivity() {
+    const feed = document.getElementById('activityFeed');
+    const t = tradeTemplates[Math.floor(Math.random() * tradeTemplates.length)];
+    const el = document.createElement('div');
+    el.className = 'activity-item';
+    el.innerHTML = `<div class="activity-icon ${t.cls}">${t.icon}</div><div class="activity-content"><div class="activity-title">${t.title}</div><div class="activity-meta">${t.meta}</div></div>`;
+    feed.insertBefore(el, feed.firstChild);
+    if (feed.children.length > 8) feed.lastChild.remove();
+    showNotif('🤖', 'Trade Executed', t.title.substring(0, 40) + '...');
+  }
+
+  // Log simulation
+  const logLines = [
+    { cls: 'console-ok', msg: ' ✓ Signal found: BUY YES — "Will RBA cut rates?" @ 0.54 (edge: +9.2%)' },
+    { cls: 'console-info', msg: ' ℹ Signing order EIP-712... submitting to CLOB...' },
+    { cls: 'console-ok', msg: ' ✓ Fill confirmed: 20 YES @ $0.54. On-chain tx: 0x3f8a...' },
+    { cls: 'console-warn', msg: ' ⚠ Slippage detected on "BTC $90k" market — skipping' },
+    { cls: 'console-ok', msg: ' ✓ Heartbeat OK. Portfolio: $2,847.50 USDC' },
+    { cls: 'console-info', msg: ' ℹ WebSocket ping: 12ms. Markets synced.' },
+  ];
+
+  function addLog() {
+    const c = document.getElementById('console');
+    const l = logLines[Math.floor(Math.random() * logLines.length)];
+    const now = new Date();
+    const time = `[${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}]`;
+    const el = document.createElement('div');
+    el.className = 'console-line';
+    el.innerHTML = `<span class="console-time">${time}</span><span class="${l.cls}">${l.msg}</span>`;
+    c.appendChild(el);
+    c.scrollTop = c.scrollHeight;
+  }
+
+  // Auto-tick portfolio value
+  setInterval(() => {
+    const base = 2847.50;
+    const drift = (Math.random() - 0.48) * 2;
+    const current = (base + drift).toFixed(2);
+    const change = (parseFloat(current) - base + 184.20).toFixed(2);
+    const el = document.getElementById('portfolio');
+    if (el) el.textContent = '$' + current;
+  }, 4000);
+
+  // ── WALLET CONNECTION ──
+
+  const POLYGON_CHAIN_ID = '0x89'; // 137 in hex
+  const POLYGON_PARAMS = {
+    chainId: POLYGON_CHAIN_ID,
+    chainName: 'Polygon Mainnet',
+    nativeCurrency: { name: 'MATIC', symbol: 'MATIC', decimals: 18 },
+    rpcUrls: ['https://polygon-rpc.com'],
+    blockExplorerUrls: ['https://polygonscan.com'],
+  };
+
+  let walletAddress = null;
+  let walletConnected = false;
+
+  async function connectWallet() {
+    const btn = document.getElementById('connectBtn');
+
+    // Case 1: window.ethereum exists (MetaMask in-app browser OR desktop extension)
+    if (typeof window.ethereum !== 'undefined') {
+      try {
+        btn.textContent = 'Connecting...';
+        btn.disabled = true;
+
+        // Request account access
+        const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+        walletAddress = accounts[0];
+
+        // Check network — switch to Polygon if needed
+        const chainId = await window.ethereum.request({ method: 'eth_chainId' });
+        if (chainId !== POLYGON_CHAIN_ID) {
+          try {
+            await window.ethereum.request({
+              method: 'wallet_switchEthereumChain',
+              params: [{ chainId: POLYGON_CHAIN_ID }],
+            });
+          } catch (switchErr) {
+            // Polygon not added yet — add it
+            if (switchErr.code === 4902) {
+              await window.ethereum.request({
+                method: 'wallet_addEthereumChain',
+                params: [POLYGON_PARAMS],
+              });
+            } else {
+              throw switchErr;
+            }
+          }
+        }
+
+        // Fetch USDC balance
+        const usdc = await getUsdcBalance(walletAddress);
+
+        // Update UI
+        onWalletConnected(walletAddress, usdc);
+
+        // Listen for account/network changes
+        window.ethereum.on('accountsChanged', (accs) => {
+          if (accs.length === 0) onWalletDisconnected();
+          else { walletAddress = accs[0]; onWalletConnected(walletAddress, '...'); }
+        });
+        window.ethereum.on('chainChanged', () => window.location.reload());
+
+      } catch (err) {
+        btn.textContent = 'Connect Wallet';
+        btn.disabled = false;
+        if (err.code === 4001) {
+          showNotif('❌', 'Rejected', 'You declined the connection request in MetaMask');
+        } else {
+          showNotif('❌', 'Error', err.message || 'Connection failed');
+        }
+      }
+
+    } else {
+      // Case 2: No window.ethereum — user is NOT inside MetaMask browser
+      // Show the modal explaining how to open in MetaMask mobile
+      document.getElementById('siteUrl').textContent = window.location.href;
+      document.getElementById('walletModal').style.display = 'flex';
+    }
+  }
+
+  async function getUsdcBalance(address) {
+    // USDC.e on Polygon contract
+    const USDC_CONTRACT = '0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174';
+    const data = '0x70a08231' + address.replace('0x', '').padStart(64, '0');
+    try {
+      const result = await window.ethereum.request({
+        method: 'eth_call',
+        params: [{ to: USDC_CONTRACT, data }, 'latest'],
+      });
+      const raw = parseInt(result, 16);
+      return (raw / 1e6).toFixed(2); // USDC has 6 decimals
+    } catch {
+      return '0.00';
+    }
+  }
+
+  function onWalletConnected(address, usdc) {
+    walletConnected = true;
+    const short = address.slice(0, 6) + '...' + address.slice(-4);
+
+    // Update connect button
+    const btn = document.getElementById('connectBtn');
+    btn.textContent = short;
+    btn.disabled = false;
+    btn.style.background = 'var(--accent-dim)';
+    btn.style.color = 'var(--accent)';
+    btn.style.border = '1px solid rgba(0,229,160,0.3)';
+    btn.onclick = disconnectWallet;
+
+    // Update status pill
+    document.querySelector('.status-pill').innerHTML = '<div class="dot"></div>CONNECTED';
+
+    // Update right panel wallet info
+    document.querySelector('.wallet-addr').innerHTML = 'Polygon · <span>' + short + '</span>';
+    document.querySelector('.balance-big').textContent = usdc;
+    document.querySelector('.balance-sub').textContent = 'USDC on Polygon';
+
+    // Add to log
+    addLogLine('console-ok', ' ✓ Wallet connected: ' + address);
+    addLogLine('console-ok', ' ✓ Network: Polygon Mainnet (Chain 137)');
+    addLogLine('console-info', ' ℹ USDC balance: ' + usdc + ' USDC');
+
+    showNotif('🦊', 'Wallet Connected', short + ' · Polygon · ' + usdc + ' USDC');
+  }
+
+  function onWalletDisconnected() {
+    walletConnected = false;
+    walletAddress = null;
+    const btn = document.getElementById('connectBtn');
+    btn.textContent = 'Connect Wallet';
+    btn.disabled = false;
+    btn.style.background = '';
+    btn.style.color = '';
+    btn.style.border = '';
+    btn.onclick = connectWallet;
+    document.querySelector('.status-pill').innerHTML = '<div class="dot" style="background:var(--red)"></div>DISCONNECTED';
+    showNotif('⚠️', 'Disconnected', 'Wallet disconnected from PolyBot');
+  }
+
+  function disconnectWallet() {
+    onWalletDisconnected();
+  }
+
+  function copyUrl() {
+    navigator.clipboard.writeText(window.location.href).then(() => {
+      showNotif('📋', 'URL Copied', 'Paste it in the MetaMask app browser');
+    });
+  }
+
+  // Auto-detect if already connected (e.g. page reload inside MetaMask browser)
+  async function autoDetectWallet() {
+    if (typeof window.ethereum !== 'undefined') {
+      try {
+        const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+        if (accounts.length > 0) {
+          walletAddress = accounts[0];
+          const usdc = await getUsdcBalance(walletAddress);
+          onWalletConnected(walletAddress, usdc);
+          return;
+        }
+      } catch {}
+    }
+    // Not connected — show ready state
+    setTimeout(() => showNotif('🦊', 'PolyBot Ready', 'Tap "Connect Wallet" to link your MetaMask'), 800);
+  }
+
+  function addLogLine(cls, msg) {
+    const c = document.getElementById('console');
+    if (!c) return;
+    const now = new Date();
+    const time = `[${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}]`;
+    const el = document.createElement('div');
+    el.className = 'console-line';
+    el.innerHTML = `<span class="console-time">${time}</span><span class="${cls}">${msg}</span>`;
+    c.appendChild(el);
+    c.scrollTop = c.scrollHeight;
+  }
+
+  // Run auto-detect on load
+  autoDetectWallet();
+</script>
+</body>
+</html>

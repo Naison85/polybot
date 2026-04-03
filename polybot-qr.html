@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PolyBot — Connect with MetaMask</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #080c10;
+    color: #e8edf3;
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    animation: gridShift 20s linear infinite;
+    pointer-events: none;
+  }
+
+  @keyframes gridShift {
+    from { background-position: 0 0; }
+    to { background-position: 40px 40px; }
+  }
+
+  /* Glow orbs */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+    animation: orbFloat 8s ease-in-out infinite;
+  }
+
+  .orb1 {
+    width: 400px; height: 400px;
+    background: rgba(0,229,160,0.06);
+    top: -100px; left: -100px;
+  }
+
+  .orb2 {
+    width: 300px; height: 300px;
+    background: rgba(77,159,255,0.05);
+    bottom: -80px; right: -80px;
+    animation-delay: -4s;
+  }
+
+  @keyframes orbFloat {
+    0%, 100% { transform: translate(0, 0); }
+    50% { transform: translate(20px, 20px); }
+  }
+
+  /* Main card */
+  .card {
+    position: relative;
+    z-index: 1;
+    background: #0d1117;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 24px;
+    padding: 40px 36px;
+    width: 380px;
+    text-align: center;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(0,229,160,0.05);
+  }
+
+  /* Logo */
+  .logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+
+  .logo-mark {
+    width: 34px;
+    height: 34px;
+    background: #00e5a0;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .logo-mark svg { width: 18px; height: 18px; }
+
+  .logo-text {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  .logo-text span { color: #00e5a0; }
+
+  .tagline {
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+    color: #4a5568;
+    margin-bottom: 28px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* QR wrapper */
+  .qr-wrapper {
+    position: relative;
+    display: inline-block;
+    margin-bottom: 24px;
+  }
+
+  .qr-frame {
+    background: #0d1117;
+    border: 1px solid rgba(0,229,160,0.2);
+    border-radius: 16px;
+    padding: 18px;
+    position: relative;
+  }
+
+  /* Corner accents on QR frame */
+  .qr-frame::before,
+  .qr-frame::after {
+    content: '';
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    border-color: #00e5a0;
+    border-style: solid;
+  }
+
+  .qr-frame::before {
+    top: -1px; left: -1px;
+    border-width: 2px 0 0 2px;
+    border-radius: 16px 0 0 0;
+  }
+
+  .qr-frame::after {
+    bottom: -1px; right: -1px;
+    border-width: 0 2px 2px 0;
+    border-radius: 0 0 16px 0;
+  }
+
+  .corner-tr, .corner-bl {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    border-color: #00e5a0;
+    border-style: solid;
+  }
+
+  .corner-tr {
+    top: -1px; right: -1px;
+    border-width: 2px 2px 0 0;
+    border-radius: 0 16px 0 0;
+  }
+
+  .corner-bl {
+    bottom: -1px; left: -1px;
+    border-width: 0 0 2px 2px;
+    border-radius: 0 0 0 16px;
+  }
+
+  #qrcode {
+    display: block;
+    line-height: 0;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  #qrcode canvas,
+  #qrcode img {
+    display: block !important;
+    border-radius: 8px;
+  }
+
+  /* Pulse ring around QR */
+  .pulse-ring {
+    position: absolute;
+    inset: -8px;
+    border-radius: 22px;
+    border: 1px solid rgba(0,229,160,0.15);
+    animation: pulseRing 2.5s ease-out infinite;
+  }
+
+  .pulse-ring:nth-child(2) { animation-delay: 0.8s; }
+  .pulse-ring:nth-child(3) { animation-delay: 1.6s; }
+
+  @keyframes pulseRing {
+    0% { transform: scale(1); opacity: 0.4; }
+    100% { transform: scale(1.08); opacity: 0; }
+  }
+
+  /* URL display */
+  .url-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #131920;
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 20px;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+
+  .url-box:hover { border-color: rgba(0,229,160,0.3); }
+
+  .url-text {
+    flex: 1;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: #00e5a0;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .copy-btn {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: #4a5568;
+    background: none;
+    border: none;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color 0.2s;
+  }
+
+  .copy-btn:hover { color: #00e5a0; }
+
+  /* Steps */
+  .steps {
+    text-align: left;
+    margin-bottom: 24px;
+  }
+
+  .step {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+
+  .step:last-child { border-bottom: none; }
+
+  .step-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: rgba(0,229,160,0.1);
+    border: 1px solid rgba(0,229,160,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: #00e5a0;
+    font-weight: 700;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .step-text {
+    font-size: 13px;
+    color: #8a95a3;
+    line-height: 1.5;
+  }
+
+  .step-text strong { color: #e8edf3; font-weight: 600; }
+  .step-text em { color: #00e5a0; font-style: normal; }
+
+  /* Open button */
+  .open-btn {
+    display: block;
+    width: 100%;
+    padding: 14px;
+    background: #00e5a0;
+    color: #000;
+    border: none;
+    border-radius: 12px;
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-decoration: none;
+    margin-bottom: 10px;
+  }
+
+  .open-btn:hover { background: #00ffb3; transform: translateY(-1px); }
+  .open-btn:active { transform: translateY(0); }
+
+  .meta-note {
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: #2d3748;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: #131920;
+    border: 1px solid rgba(0,229,160,0.3);
+    border-radius: 10px;
+    padding: 10px 20px;
+    font-size: 13px;
+    color: #00e5a0;
+    font-family: 'Space Mono', monospace;
+    opacity: 0;
+    transition: all 0.3s;
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 100;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Connecting state */
+  .connecting {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 20px 0;
+  }
+
+  .spinner {
+    width: 36px;
+    height: 36px;
+    border: 2px solid rgba(0,229,160,0.2);
+    border-top-color: #00e5a0;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .connecting-text {
+    font-size: 13px;
+    color: #8a95a3;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* Connected state */
+  .connected-state {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 0;
+  }
+
+  .connected-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(0,229,160,0.08);
+    border: 1px solid rgba(0,229,160,0.2);
+    border-radius: 10px;
+    padding: 10px 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: #00e5a0;
+    width: 100%;
+  }
+
+  .dot-live {
+    width: 8px; height: 8px;
+    background: #00e5a0;
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .go-btn {
+    display: block;
+    width: 100%;
+    padding: 14px;
+    background: #00e5a0;
+    color: #000;
+    border: none;
+    border-radius: 12px;
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    text-align: center;
+    transition: all 0.2s;
+  }
+
+  .go-btn:hover { background: #00ffb3; }
+</style>
+</head>
+<body>
+
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<div class="card">
+  <div class="logo">
+    <div class="logo-mark">
+      <svg viewBox="0 0 18 18" fill="none">
+        <path d="M2 14L6 6L10 10L16 2" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="logo-text">Poly<span>Bot</span></div>
+  </div>
+  <div class="tagline">Prediction Market Trading Bot</div>
+
+  <!-- QR Code -->
+  <div class="qr-wrapper">
+    <div class="pulse-ring"></div>
+    <div class="pulse-ring"></div>
+    <div class="pulse-ring"></div>
+    <div class="qr-frame">
+      <div class="corner-tr"></div>
+      <div class="corner-bl"></div>
+      <div id="qrcode"></div>
+    </div>
+  </div>
+
+  <!-- URL copy row -->
+  <div class="url-box" onclick="copyUrl()">
+    <span class="url-text" id="urlDisplay">loading...</span>
+    <button class="copy-btn" id="copyBtnText">COPY</button>
+  </div>
+
+  <!-- Instructions -->
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-text">Open the <strong>MetaMask mobile app</strong> on your phone</div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-text">Tap the <strong>browser tab</strong> (globe icon at bottom)</div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-text"><strong>Scan this QR code</strong> or paste the URL above</div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-text">Tap <em>Connect Wallet</em> — MetaMask will auto-detect and prompt you to approve on <strong>Polygon</strong></div>
+    </div>
+  </div>
+
+  <!-- Connecting state (shown while waiting) -->
+  <div class="connecting" id="connectingState">
+    <div class="spinner"></div>
+    <div class="connecting-text">Waiting for MetaMask...</div>
+  </div>
+
+  <!-- Connected state -->
+  <div class="connected-state" id="connectedState">
+    <div class="connected-badge">
+      <div class="dot-live"></div>
+      <span id="connectedAddr">Connected</span>
+    </div>
+    <a href="polymarket-bot.html" class="go-btn">Open PolyBot Dashboard →</a>
+  </div>
+
+  <!-- Default CTA -->
+  <div id="defaultCta">
+    <a id="metaMaskDeepLink" href="#" class="open-btn">Open in MetaMask Browser</a>
+    <div class="meta-note">Polygon network · USDC · Non-custodial</div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+  // ── Build the URL to encode in QR ──
+  // MetaMask deep link format: opens a URL inside MetaMask's browser
+  const botUrl = window.location.origin + window.location.pathname.replace('polybot-qr.html', 'polymarket-bot.html');
+  const metaMaskDeepLink = 'https://metamask.app.link/dapp/' + botUrl.replace(/^https?:\/\//, '');
+
+  // Display URL
+  document.getElementById('urlDisplay').textContent = botUrl;
+  document.getElementById('metaMaskDeepLink').href = metaMaskDeepLink;
+
+  // Generate QR code
+  new QRCode(document.getElementById('qrcode'), {
+    text: metaMaskDeepLink,
+    width: 220,
+    height: 220,
+    colorDark: '#00e5a0',
+    colorLight: '#0d1117',
+    correctLevel: QRCode.CorrectLevel.H,
+  });
+
+  // Copy URL
+  function copyUrl() {
+    const url = botUrl;
+    navigator.clipboard.writeText(url).then(() => {
+      document.getElementById('copyBtnText').textContent = 'COPIED!';
+      showToast('URL copied to clipboard');
+      setTimeout(() => document.getElementById('copyBtnText').textContent = 'COPY', 2000);
+    }).catch(() => {
+      // Fallback for older browsers
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('URL copied!');
+    });
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  // ── Auto-detect MetaMask connection ──
+  // If the user is already inside MetaMask browser, detect and connect
+  async function checkMetaMask() {
+    if (typeof window.ethereum !== 'undefined') {
+      // We're inside MetaMask browser — show connecting state
+      document.getElementById('defaultCta').style.display = 'none';
+      document.getElementById('connectingState').style.display = 'flex';
+
+      try {
+        const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+        if (accounts.length > 0) {
+          const addr = accounts[0];
+          const short = addr.slice(0, 6) + '...' + addr.slice(-4);
+
+          // Switch to Polygon
+          try {
+            await window.ethereum.request({
+              method: 'wallet_switchEthereumChain',
+              params: [{ chainId: '0x89' }],
+            });
+          } catch (e) {
+            if (e.code === 4902) {
+              await window.ethereum.request({
+                method: 'wallet_addEthereumChain',
+                params: [{
+                  chainId: '0x89',
+                  chainName: 'Polygon Mainnet',
+                  nativeCurrency: { name: 'MATIC', symbol: 'MATIC', decimals: 18 },
+                  rpcUrls: ['https://polygon-rpc.com'],
+                  blockExplorerUrls: ['https://polygonscan.com'],
+                }],
+              });
+            }
+          }
+
+          // Show connected state
+          document.getElementById('connectingState').style.display = 'none';
+          document.getElementById('connectedState').style.display = 'flex';
+          document.getElementById('connectedAddr').textContent = short + ' · Polygon';
+          showToast('Wallet connected! ' + short);
+        }
+      } catch (err) {
+        // User rejected — go back to default
+        document.getElementById('connectingState').style.display = 'none';
+        document.getElementById('defaultCta').style.display = 'block';
+      }
+    }
+    // else: regular browser, show QR + instructions as normal
+  }
+
+  // Run on load
+  checkMetaMask();
+</script>
+</body>
+</html>
